@@ -7,7 +7,8 @@
 # vertical space between them; the first paragraph of the document and the
 # first paragraph after a heading or a `----` divider are flush left.
 # A `----` divider (also `***` / `___`) renders as one empty line, with no
-# horizontal rule.
+# horizontal rule. Inline tags written as `#tagname#` are stripped from the
+# output (tags inside code are left verbatim).
 # Multiple Markdown files are rendered consecutively into a single PDF.
 # The PDF is written to a temporary directory and opened immediately.
 #
@@ -121,6 +122,19 @@ function Para(el)
     return el
   end
   return pandoc.Div({ el }, pandoc.Attr('', { 'noindent' }, {}))
+end
+
+-- Strip inline tags written as `#tagname#`. Code (inline and blocks) is
+-- verbatim text, not Str elements, so tags inside code are left untouched.
+function Str(el)
+  local text = el.text:gsub('#[^#%s]+#', '')
+  if text == el.text then
+    return nil
+  end
+  if text == '' then
+    return {}
+  end
+  return pandoc.Str(text)
 end
 EOF
 
