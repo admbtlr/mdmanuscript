@@ -10,12 +10,17 @@
 # horizontal rule. Inline tags written as `#tagname#` are stripped from the
 # output (tags inside code are left verbatim).
 # Multiple Markdown files are rendered consecutively into a single PDF.
+# Directories are searched recursively: at each level, files and
+# subdirectories are sorted together by name, and subdirectories are
+# descended into at their sorted position (depth-first).
 # The PDF is written to a temporary directory and opened immediately.
 #
 # Usage:
-#   mdmanuscript.sh                 Render every .md file in the current directory
+#   mdmanuscript.sh                 Render all .md files in the current directory
+#                                   and its subdirectories
 #   mdmanuscript.sh notes.md        Render a single Markdown file
-#   mdmanuscript.sh path/to/dir     Render every .md file in that directory
+#   mdmanuscript.sh path/to/dir     Render all .md files in that directory
+#                                   and its subdirectories
 #
 # Dependencies (via Homebrew):
 #   brew install pandoc
@@ -45,6 +50,24 @@ command -v pandoc >/dev/null 2>&1 || die "pandoc not found (brew install pandoc)
 inputs=()
 dir=""
 
+# Recursively collect Markdown files. At each level, files and directories
+# are sorted together by name, and directories are descended into at their
+# sorted position, so the render order is a depth-first traversal with files
+# and directories interleaved. (Line-based listing: fine for any filename
+# without a literal newline.)
+collect() {
+  local d=$1 entry
+  while IFS= read -r entry; do
+    if [[ -d $entry ]]; then
+      collect "$entry"
+    else
+      case $entry in
+        *.[mM][dD]|*.[mM][aA][rR][kK][dD][oO][wW][nN]) inputs+=("$entry") ;;
+      esac
+    fi
+  done < <(find "$d" -mindepth 1 -maxdepth 1 -print | LC_ALL=C sort)
+}
+
 if [[ $# -eq 0 ]]; then
   dir="."
 elif [[ -f $1 ]]; then
@@ -56,22 +79,10 @@ else
 fi
 
 if [[ -n $dir ]]; then
-  while IFS= read -r -d '' f; do
-    inputs+=("$f")
-  done < <(find "$dir" -maxdepth 1 -type f \( -iname '*.md' -o -iname '*.markdown' \) -print0)
+  collect "$dir"
 fi
 
 [[ ${#inputs[@]} -gt 0 ]] || die "no Markdown files found in ${dir:-.}"
-
-# Sort so multi-file renders come out in a deterministic order.
-# (Line-based sort: fine for any filename without a literal newline.)
-if [[ ${#inputs[@]} -gt 1 ]]; then
-  sorted=()
-  while IFS= read -r f; do
-    sorted+=("$f")
-  done < <(printf '%s\n' "${inputs[@]}" | sort)
-  inputs=("${sorted[@]}")
-fi
 
 # Output name: a single input keeps its own name, otherwise a generic one.
 if [[ ${#inputs[@]} -eq 1 ]]; then
