@@ -9,13 +9,16 @@
 # A `----` divider (also `***` / `___`) renders as one empty line, with no
 # horizontal rule. Inline tags written as `#tagname#` are stripped from the
 # output (tags inside code are left verbatim).
-# Multiple Markdown files are rendered consecutively into a single PDF.
+# Multiple Markdown files are rendered consecutively into a single PDF;
+# directories are searched recursively, in sorted path order.
 # The PDF is written to a temporary directory and opened immediately.
 #
 # Usage:
-#   mdmanuscript.sh                 Render every .md file in the current directory
+#   mdmanuscript.sh                 Render all .md files in the current directory
+#                                   and its subdirectories
 #   mdmanuscript.sh notes.md        Render a single Markdown file
-#   mdmanuscript.sh path/to/dir     Render every .md file in that directory
+#   mdmanuscript.sh path/to/dir     Render all .md files in that directory
+#                                   and its subdirectories
 #
 # Dependencies (via Homebrew):
 #   brew install pandoc
@@ -58,18 +61,18 @@ fi
 if [[ -n $dir ]]; then
   while IFS= read -r -d '' f; do
     inputs+=("$f")
-  done < <(find "$dir" -maxdepth 1 -type f \( -iname '*.md' -o -iname '*.markdown' \) -print0)
+  done < <(find "$dir" -type f \( -iname '*.md' -o -iname '*.markdown' \) -print0)
 fi
 
 [[ ${#inputs[@]} -gt 0 ]] || die "no Markdown files found in ${dir:-.}"
 
-# Sort so multi-file renders come out in a deterministic order.
+# Sort full paths so multi-file renders come out in a deterministic order.
 # (Line-based sort: fine for any filename without a literal newline.)
 if [[ ${#inputs[@]} -gt 1 ]]; then
   sorted=()
   while IFS= read -r f; do
     sorted+=("$f")
-  done < <(printf '%s\n' "${inputs[@]}" | sort)
+  done < <(printf '%s\n' "${inputs[@]}" | LC_ALL=C sort)
   inputs=("${sorted[@]}")
 fi
 

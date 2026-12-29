@@ -29,9 +29,9 @@ chmod +x /usr/local/bin/mdmanuscript
 ## Usage
 
 ```sh
-mdmanuscript                 # render all .md files in the current directory
+mdmanuscript                 # render all .md files in the current directory, recursively
 mdmanuscript notes.md        # render a single Markdown file
-mdmanuscript path/to/dir     # render all .md files in that directory
+mdmanuscript path/to/dir     # render all .md files in that directory, recursively
 ```
 
-Files are processed in sorted order. The PDF is written to a temporary directory (its path is printed to stdout) and opened with the default PDF viewer. Run `mdmanuscript --help` for a summary.
+Directories are searched recursively; files are processed in sorted path order. The PDF is written to a temporary directory (its path is printed to stdout) and opened with the default PDF viewer. Run `mdmanuscript --help` for a summary.
