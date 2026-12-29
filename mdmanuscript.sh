@@ -2,7 +2,12 @@
 #
 # mdmanuscript.sh — render Markdown to a manuscript-format PDF on macOS.
 #
-# Format: Times New Roman, 12 pt, double-spaced, 1-inch margins (US Letter).
+# Format: Times New Roman, 12 pt, double-spaced, 1-inch margins (A4),
+# aligned left (ragged right). Paragraphs are indented 0.5 in with no extra
+# vertical space between them; the first paragraph of the document and the
+# first paragraph after a heading or a `----` divider are flush left.
+# A `----` divider (also `***` / `___`) renders as one empty line, with no
+# horizontal rule.
 # Multiple Markdown files are rendered consecutively into a single PDF.
 # The PDF is written to a temporary directory and opened immediately.
 #
@@ -88,6 +93,37 @@ for f in "${inputs[@]}"; do
   esac
 done
 
+# Shared Lua filter: turns `----` dividers into one empty line (no rule) and
+# keeps the first paragraph of the document / after a divider flush left.
+lua_filter="$tmpdir/manuscript.lua"
+cat > "$lua_filter" <<'EOF'
+local first_para = true
+local after_divider = false
+local is_latex = FORMAT:match('latex') ~= nil
+
+function HorizontalRule(el)
+  after_divider = true
+  if is_latex then
+    return pandoc.RawBlock('latex', '\\vspace{\\baselineskip}')
+  end
+  return pandoc.RawBlock('html', '<div class="page-divider"></div>')
+end
+
+function Para(el)
+  local noindent = first_para or after_divider
+  first_para = false
+  after_divider = false
+  if not noindent then
+    return el
+  end
+  if is_latex then
+    table.insert(el.content, 1, pandoc.RawInline('latex', '\\noindent{}'))
+    return el
+  end
+  return pandoc.Div({ el }, pandoc.Attr('', { 'noindent' }, {}))
+end
+EOF
+
 # Pick the first available PDF engine.
 if command -v xelatex >/dev/null 2>&1; then
   engine=xelatex
@@ -102,14 +138,20 @@ if [[ $engine == xelatex ]]; then
   cat > "$header" <<'EOF'
 \usepackage{setspace}
 \doublespacing
+\AtBeginDocument{%
+  \raggedright
+  \setlength{\parindent}{0.5in}%
+  \setlength{\parskip}{0pt}%
+}
 EOF
   pandoc "${inputs[@]}" \
     --from markdown \
     --pdf-engine=xelatex \
+    --lua-filter="$lua_filter" \
     --include-in-header="$header" \
     --resource-path="$resource_path" \
     --variable fontsize=12pt \
-    --variable papersize=letter \
+    --variable papersize=a4 \
     --variable geometry:margin=1in \
     --variable mainfont="Times New Roman" \
     --variable monofont="Courier New" \
@@ -118,7 +160,7 @@ EOF
 else
   css="$tmpdir/manuscript.css"
   cat > "$css" <<'EOF'
-@page { size: Letter; margin: 1in; }
+@page { size: A4; margin: 1in; }
 body {
   max-width: none;
   margin: 0;
@@ -126,12 +168,18 @@ body {
   font-family: "Times New Roman", Times, serif;
   font-size: 12pt;
   line-height: 2;
+  text-align: left;
 }
+p { margin: 0; text-indent: 0.5in; }
+.noindent > p { text-indent: 0; }
+h1 + p, h2 + p, h3 + p, h4 + p, h5 + p, h6 + p { text-indent: 0; }
+.page-divider { height: 2em; }
 code, pre { font-family: "Courier New", Courier, monospace; }
 EOF
   pandoc "${inputs[@]}" \
     --from markdown \
     --pdf-engine=weasyprint \
+    --lua-filter="$lua_filter" \
     --css="$css" \
     --resource-path="$resource_path" \
     --metadata pagetitle="${output_name%.pdf}" \
