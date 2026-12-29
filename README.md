@@ -7,7 +7,7 @@ Render Markdown files to a manuscript-format PDF on macOS: Times New Roman, 12 p
 - Paragraphs are indented 0.5 in on the first line, with no extra vertical space between them.
 - The first paragraph of the document and the first paragraph after a heading or a `----` divider are flush left (not indented).
 - A `----` divider (also `***` or `___`) renders as one empty line, with no horizontal rule.
-- Inline tags written as `#tagname#` are stripped from the output (tags inside inline code and code blocks stay verbatim).
+- Ulysses tags are stripped from the last line of each file, where Ulysses always places them: both `#tag` and `#tag with whitespace#` forms are recognized, and a last line consisting entirely of tags is removed. `#` characters anywhere else in the document are left untouched. Stripping happens on temporary copies (via `awk`, standard on macOS); your original files are never modified.
 - All other Markdown (bold, italic, headings, lists, links, code, tables, footnotes) is rendered normally.
 
 ## Requirements
