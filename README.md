@@ -1,6 +1,13 @@
 # mdmanuscript
 
-Render Markdown files to a manuscript-format PDF on macOS: Times New Roman, 12 pt, double-spaced, 1-inch margins (US Letter). Multiple Markdown files are rendered consecutively into a single PDF, which is saved to a temporary directory and opened immediately.
+Render Markdown files to a manuscript-format PDF on macOS: Times New Roman, 12 pt, double-spaced, 1-inch margins (A4), aligned left (ragged right). Multiple Markdown files are rendered consecutively into a single PDF, which is saved to a temporary directory and opened immediately.
+
+## Formatting
+
+- Paragraphs are indented 0.5 in on the first line, with no extra vertical space between them.
+- The first paragraph of the document and the first paragraph after a `----` divider are flush left (not indented).
+- A `----` divider (also `***` or `___`) renders as one empty line, with no horizontal rule.
+- All other Markdown (bold, italic, headings, lists, links, code, tables, footnotes) is rendered normally.
 
 ## Requirements
 
