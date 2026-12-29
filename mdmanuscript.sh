@@ -7,9 +7,10 @@
 # vertical space between them; the first paragraph of the document and the
 # first paragraph after a heading or a `----` divider are flush left.
 # A `----` divider (also `***` / `___`) renders as one empty line, with no
-# horizontal rule. Inline tags written as `#tagname#` (including tags with
-# spaces, like `#May 25#`) are stripped from the output (tags inside code
-# are left verbatim).
+# horizontal rule. Ulysses tags are stripped from the last line of each
+# file, where Ulysses always places them: both `#tag` and
+# `#tag with whitespace#` forms are recognized, and a last line consisting
+# entirely of tags is removed. `#` characters anywhere else are left alone.
 # Multiple Markdown files are rendered consecutively into a single PDF.
 # Directories are searched recursively: at each level, files and
 # subdirectories are sorted together by name, and subdirectories are
@@ -106,6 +107,35 @@ for f in "${inputs[@]}"; do
   esac
 done
 
+# Copy the inputs to the temporary directory with Ulysses tags stripped.
+# Ulysses always places tags on the last line of a file, in either `#tag`
+# or `#tag with whitespace#` form, so a last line consisting entirely of
+# tags is blanked. Originals are never modified, and `#` anywhere else in
+# the document is left alone. Cleaned copies get indexed names so files
+# with the same basename in different directories cannot collide.
+pandoc_inputs=()
+n=0
+for f in "${inputs[@]}"; do
+  n=$((n + 1))
+  cleaned="$tmpdir/input-$n.md"
+  awk '
+    BEGIN {
+      tag = "#([^ \t\r#][^#]*[^ \t\r#]#|[^ \t\r#]#|[^ \t\r#]+)"
+      re = "^[ \t\r]*" tag "([ \t\r]+" tag ")*[ \t\r]*$"
+    }
+    { line[NR] = $0 }
+    END {
+      last = 0
+      for (i = NR; i >= 1; i--) {
+        if (line[i] ~ /[^ \t\r]/) { last = i; break }
+      }
+      if (last > 0 && line[last] ~ re) line[last] = ""
+      for (i = 1; i <= NR; i++) print line[i]
+    }
+  ' "$f" > "$cleaned"
+  pandoc_inputs+=("$cleaned")
+done
+
 # Shared Lua filter: turns `----` dividers into one empty line (no rule) and
 # keeps the first paragraph of the document / after a divider flush left.
 lua_filter="$tmpdir/manuscript.lua"
@@ -136,75 +166,6 @@ function Para(el)
   return pandoc.Div({ el }, pandoc.Attr('', { 'noindent' }, {}))
 end
 
--- Strip inline tags written as `#tagname#`, including tags containing
--- spaces such as `#May 25#`. Matching happens on the whole inline list,
--- because pandoc splits text at spaces into separate Str elements. A tag
--- opens with `#` directly against non-space text and closes the same way;
--- spans that do not meet that shape are left alone. Code (inline and
--- blocks) is verbatim text, not Str elements, so tags inside code are
--- left untouched.
-local function is_tag_content(s)
-  return s ~= '' and not s:match('^%s') and not s:match('%s$')
-end
-
-function Inlines(inlines)
-  local out = {}
-  local i = 1
-  local n = #inlines
-  while i <= n do
-    local el = inlines[i]
-    local handled = false
-    if el.t == 'Str' then
-      local p = el.text:find('#', 1, true)
-      while p and not handled do
-        local parts = {}
-        local j = i
-        local from = p + 1
-        local close_j, close_pos
-        while j <= n and not close_j do
-          local cur = inlines[j]
-          local s
-          if cur.t == 'Str' then
-            s = cur.text
-          elseif cur.t == 'Space' then
-            s = ' '
-          else
-            break
-          end
-          local h = s:find('#', from, true)
-          if h then
-            table.insert(parts, s:sub(from, h - 1))
-            close_j, close_pos = j, h
-          else
-            table.insert(parts, s:sub(from))
-            j = j + 1
-            from = 1
-          end
-        end
-        if close_j and is_tag_content(table.concat(parts)) then
-          local prefix = el.text:sub(1, p - 1)
-          if prefix ~= '' then
-            table.insert(out, pandoc.Str(prefix))
-          end
-          local last = inlines[close_j]
-          local suffix = last.t == 'Str' and last.text:sub(close_pos + 1) or ''
-          if suffix ~= '' then
-            table.insert(out, pandoc.Str(suffix))
-          end
-          i = close_j + 1
-          handled = true
-        else
-          p = el.text:find('#', p + 1, true)
-        end
-      end
-    end
-    if not handled then
-      table.insert(out, el)
-      i = i + 1
-    end
-  end
-  return out
-end
 EOF
 
 # Pick the first available PDF engine.
@@ -227,7 +188,7 @@ if [[ $engine == xelatex ]]; then
   \setlength{\parskip}{0pt}%
 }
 EOF
-  pandoc "${inputs[@]}" \
+  pandoc "${pandoc_inputs[@]}" \
     --from markdown \
     --pdf-engine=xelatex \
     --lua-filter="$lua_filter" \
@@ -259,7 +220,7 @@ h1 + p, h2 + p, h3 + p, h4 + p, h5 + p, h6 + p { text-indent: 0; }
 .page-divider { height: 2em; }
 code, pre { font-family: "Courier New", Courier, monospace; }
 EOF
-  pandoc "${inputs[@]}" \
+  pandoc "${pandoc_inputs[@]}" \
     --from markdown \
     --pdf-engine=weasyprint \
     --lua-filter="$lua_filter" \
