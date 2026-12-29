@@ -7,8 +7,9 @@
 # vertical space between them; the first paragraph of the document and the
 # first paragraph after a heading or a `----` divider are flush left.
 # A `----` divider (also `***` / `___`) renders as one empty line, with no
-# horizontal rule. Inline tags written as `#tagname#` are stripped from the
-# output (tags inside code are left verbatim).
+# horizontal rule. Inline tags written as `#tagname#` (including tags with
+# spaces, like `#May 25#`) are stripped from the output (tags inside code
+# are left verbatim).
 # Multiple Markdown files are rendered consecutively into a single PDF.
 # Directories are searched recursively: at each level, files and
 # subdirectories are sorted together by name, and subdirectories are
@@ -135,17 +136,74 @@ function Para(el)
   return pandoc.Div({ el }, pandoc.Attr('', { 'noindent' }, {}))
 end
 
--- Strip inline tags written as `#tagname#`. Code (inline and blocks) is
--- verbatim text, not Str elements, so tags inside code are left untouched.
-function Str(el)
-  local text = el.text:gsub('#[^#%s]+#', '')
-  if text == el.text then
-    return nil
+-- Strip inline tags written as `#tagname#`, including tags containing
+-- spaces such as `#May 25#`. Matching happens on the whole inline list,
+-- because pandoc splits text at spaces into separate Str elements. A tag
+-- opens with `#` directly against non-space text and closes the same way;
+-- spans that do not meet that shape are left alone. Code (inline and
+-- blocks) is verbatim text, not Str elements, so tags inside code are
+-- left untouched.
+local function is_tag_content(s)
+  return s ~= '' and not s:match('^%s') and not s:match('%s$')
+end
+
+function Inlines(inlines)
+  local out = {}
+  local i = 1
+  local n = #inlines
+  while i <= n do
+    local el = inlines[i]
+    local handled = false
+    if el.t == 'Str' then
+      local p = el.text:find('#', 1, true)
+      while p and not handled do
+        local parts = {}
+        local j = i
+        local from = p + 1
+        local close_j, close_pos
+        while j <= n and not close_j do
+          local cur = inlines[j]
+          local s
+          if cur.t == 'Str' then
+            s = cur.text
+          elseif cur.t == 'Space' then
+            s = ' '
+          else
+            break
+          end
+          local h = s:find('#', from, true)
+          if h then
+            table.insert(parts, s:sub(from, h - 1))
+            close_j, close_pos = j, h
+          else
+            table.insert(parts, s:sub(from))
+            j = j + 1
+            from = 1
+          end
+        end
+        if close_j and is_tag_content(table.concat(parts)) then
+          local prefix = el.text:sub(1, p - 1)
+          if prefix ~= '' then
+            table.insert(out, pandoc.Str(prefix))
+          end
+          local last = inlines[close_j]
+          local suffix = last.t == 'Str' and last.text:sub(close_pos + 1) or ''
+          if suffix ~= '' then
+            table.insert(out, pandoc.Str(suffix))
+          end
+          i = close_j + 1
+          handled = true
+        else
+          p = el.text:find('#', p + 1, true)
+        end
+      end
+    end
+    if not handled then
+      table.insert(out, el)
+      i = i + 1
+    end
   end
-  if text == '' then
-    return {}
-  end
-  return pandoc.Str(text)
+  return out
 end
 EOF
 
