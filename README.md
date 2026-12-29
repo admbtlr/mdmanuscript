@@ -5,7 +5,7 @@ Render Markdown files to a manuscript-format PDF on macOS: Times New Roman, 12 p
 ## Formatting
 
 - Paragraphs are indented 0.5 in on the first line, with no extra vertical space between them.
-- The first paragraph of the document and the first paragraph after a `----` divider are flush left (not indented).
+- The first paragraph of the document and the first paragraph after a heading or a `----` divider are flush left (not indented).
 - A `----` divider (also `***` or `___`) renders as one empty line, with no horizontal rule.
 - All other Markdown (bold, italic, headings, lists, links, code, tables, footnotes) is rendered normally.
 

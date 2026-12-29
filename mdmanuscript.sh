@@ -5,8 +5,9 @@
 # Format: Times New Roman, 12 pt, double-spaced, 1-inch margins (A4),
 # aligned left (ragged right). Paragraphs are indented 0.5 in with no extra
 # vertical space between them; the first paragraph of the document and the
-# first paragraph after a `----` divider are flush left. A `----` divider
-# (also `***` / `___`) renders as one empty line, with no horizontal rule.
+# first paragraph after a heading or a `----` divider are flush left.
+# A `----` divider (also `***` / `___`) renders as one empty line, with no
+# horizontal rule.
 # Multiple Markdown files are rendered consecutively into a single PDF.
 # The PDF is written to a temporary directory and opened immediately.
 #
@@ -142,9 +143,6 @@ if [[ $engine == xelatex ]]; then
   \setlength{\parindent}{0.5in}%
   \setlength{\parskip}{0pt}%
 }
-\makeatletter
-\let\@afterindentfalse\@afterindenttrue
-\makeatother
 EOF
   pandoc "${inputs[@]}" \
     --from markdown \
@@ -174,6 +172,7 @@ body {
 }
 p { margin: 0; text-indent: 0.5in; }
 .noindent > p { text-indent: 0; }
+h1 + p, h2 + p, h3 + p, h4 + p, h5 + p, h6 + p { text-indent: 0; }
 .page-divider { height: 2em; }
 code, pre { font-family: "Courier New", Courier, monospace; }
 EOF
