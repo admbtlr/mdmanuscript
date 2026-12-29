@@ -34,4 +34,4 @@ mdmanuscript notes.md        # render a single Markdown file
 mdmanuscript path/to/dir     # render all .md files in that directory, recursively
 ```
 
-Directories are searched recursively; files are processed in sorted path order. The PDF is written to a temporary directory (its path is printed to stdout) and opened with the default PDF viewer. Run `mdmanuscript --help` for a summary.
+Directories are searched recursively: at each level, files and subdirectories are sorted together by name, and subdirectories are descended into at their sorted position (depth-first), so files and directories interleave in the render order. The PDF is written to a temporary directory (its path is printed to stdout) and opened with the default PDF viewer. Run `mdmanuscript --help` for a summary.
